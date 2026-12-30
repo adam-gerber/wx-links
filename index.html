@@ -1,0 +1,678 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-id="th-modified">Adam's Weather Links</title>
+
+  <style>
+    :root{
+      --bg:#000;
+      --text:#00ff00;
+      --link:#39FF14;   /* neon green for link titles */
+      --header:#FFFFFF; /* bright white for h1 and h2 box */
+      --subhead:#E6FFE6;/* soft bright green-white for sub-categories */
+      --red:#ff0000;
+      --border:#999999;
+      --warn:#ffd966;   /* yellow-ish */
+      --danger:#ff6666; /* red-ish */
+      --header-offset: 92px; /* dynamically updated via JS to match sticky header height */
+    }
+
+    *{ box-sizing:border-box; }
+
+    body{
+      margin:0;
+      background:var(--bg);
+      color:var(--text);
+      font:16px/1.36 Verdana, Arial, sans-serif;
+    }
+
+    a{ transition: color 0.14s ease; }
+    a:link { color: var(--link); text-decoration:none; }
+    a:visited { color: var(--link); text-decoration:none; }
+    a:hover { color: #ff0000; text-decoration:none; }
+    a:active { color: #ffffff; text-decoration:none; }
+
+    .wrap{
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 12px 14px 28px;
+    }
+
+    header{
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:14px;
+
+      padding: 8px 14px;
+      margin: -12px -14px 12px;
+      background: rgba(0,0,0,0.95);
+      backdrop-filter: blur(6px);
+      border-bottom: 1px solid #1f1f1f;
+    }
+
+    h1{
+      margin:0;
+      color:var(--header);
+      font-family: "Arial Black", Arial, sans-serif;
+      font-size: clamp(22px, 2.8vw, 34px);
+      line-height:1.05;
+      letter-spacing: -0.4px;
+      white-space: nowrap;
+    }
+
+    /* 3 groups of 2 items in the header status bar */
+    .subtle{
+      color:#66ff66;
+      font-size: 12.5px;
+      line-height: 1.3;
+      opacity:.95;
+      display: grid;
+      grid-template-columns: repeat(3, auto);
+      gap: 4px 18px;
+      align-items: center;
+    }
+
+    .status-group{
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .subtle .line{ display:block; white-space: nowrap; }
+    .subtle strong{ color:#a9ff9f; font-weight:700; }
+
+    .status-action{
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .refresh-btn{
+      background: rgba(0,255,0,0.08);
+      color: #a9ff9f;
+      border: 1px solid rgba(0,255,0,0.35);
+      border-radius: 6px;
+      padding: 2px 8px;
+      font: 11.5px/1.2 Verdana, Arial, sans-serif;
+      cursor: pointer;
+      transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+
+    .refresh-btn:hover{
+      background: rgba(255,0,0,0.18);
+      border-color: var(--red);
+      color: #ffffff;
+    }
+
+    /* Countdown warning styles */
+    #nextSync.warn { color: var(--warn); }
+    #nextSync.danger {
+      color: var(--danger);
+      animation: pulse 0.9s infinite;
+    }
+    @keyframes pulse{
+      0%,100%{ opacity:1; }
+      50%{ opacity:0.35; }
+    }
+
+    .grid-3{
+      display:grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 8px;
+    }
+
+    @media (max-width: 980px){
+      header{ flex-direction:column; align-items:flex-start; gap: 8px; }
+      h1{ white-space: normal; }
+      .subtle{ grid-template-columns: repeat(2, auto); gap: 6px 16px; }
+    }
+
+    @media (max-width: 900px){
+      .grid-3{ grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 620px){
+      .grid-3{ grid-template-columns: 1fr; }
+      .subtle{ grid-template-columns: 1fr; gap: 4px; }
+    }
+
+    .card{
+      border: 1px solid rgba(153,153,153,0.35);
+      background: rgba(255,255,255,0.04);
+      border-radius: 12px;
+      padding: 15px 15px 13px;
+      min-height: 120px;
+
+      box-shadow:
+        0 8px 22px rgba(0,0,0,0.45),
+        0 0 0 1px rgba(0,255,0,0.03);
+      transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .card:hover{
+      border-color: rgba(57,255,20,0.45);
+      background: rgba(255,255,255,0.06);
+      box-shadow:
+        0 8px 22px rgba(0,0,0,0.55),
+        0 0 0 1px rgba(57,255,20,0.2);
+    }
+
+    /* Sticky category header stop directly beneath the top header */
+    .card h2{
+      position: sticky;
+      top: calc(var(--header-offset) + 6px);
+      z-index: 900;
+
+      display: block;
+      margin: 0 0 12px 0;
+      padding: 5px 9px;
+      background: var(--header);
+      color: #000000;
+      border-radius: 4px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.85);
+      font-family: "Arial Black", Arial, sans-serif;
+      font-size: 18px;
+      letter-spacing: 0.2px;
+    }
+
+    .card h3{
+      margin: 13px 0 6px 0;
+      padding-left: 8px;
+      border-left: 2px solid rgba(57,255,20,0.55);
+      color: var(--subhead);
+      font-family: Verdana, Arial, sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+
+    .card h3:first-of-type{
+      margin-top: 2px;
+    }
+
+    ul.links{
+      list-style: none;
+      padding:0;
+      margin:0;
+      display:grid;
+      gap: 3.5px;
+    }
+
+    ul.links li{
+      padding: 1px 0;
+    }
+
+    ul.links li a{
+      display: inline-block;
+    }
+
+    .divider{
+      height:1px;
+      background:#1f1f1f;
+      margin: 20px 0;
+    }
+
+    .gallery{
+      display:grid;
+      grid-template-columns: repeat(2, minmax(0, 600px));
+      justify-content:center;
+      gap: 16px;
+    }
+
+    @media (max-width: 620px){
+      .gallery{
+        grid-template-columns: 1fr;
+      }
+    }
+
+    figure{
+      margin:0;
+      border:1px solid rgba(153,153,153,0.45);
+      border-radius: 10px;
+      overflow:hidden;
+      background:#050505;
+      transition: border-color 0.16s ease;
+    }
+
+    figure:hover{
+      border-color: rgba(57,255,20,0.45);
+    }
+
+    figure a{ display:block; }
+    img{
+      display:block;
+      width:100%;
+      height:auto;
+    }
+
+    /* Scoped crop frame for trimming static borders on EPAC PW loop */
+    .crop-frame{
+      aspect-ratio: 4 / 3;
+      overflow: hidden;
+      background: #050505;
+    }
+
+    .crop-frame img.wxgif{
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+    }
+
+    figcaption{
+      padding: 9px 11px 11px;
+      font-size: 14px;
+      color: #a9ff9f;
+      border-top: 1px solid rgba(255,255,255,0.06);
+    }
+
+    figcaption .title{
+      color: var(--header);
+      font-weight:700;
+      margin-bottom: 4px;
+    }
+
+    figcaption .note{
+      color:#86e67a;
+      font-size: 13px;
+      margin-top: 4px;
+    }
+
+    footer{
+      margin-top: 20px;
+      font-size: 13px;
+      opacity: .8;
+    }
+  </style>
+
+  <script>
+    // ====== SETTINGS ======
+    const TZ_LA = "America/Los_Angeles";
+    const SYNC_INTERVAL_MIN = 30;       // 30-minute sync
+    const SYNC_DELAY_MS = 20000;        // run 20 seconds after each interval boundary
+
+    // ---------- Helpers ----------
+    function setText(id, value){
+      const el = document.getElementById(id);
+      if (el) el.textContent = value;
+    }
+
+    // ---------- Sticky Header Offset ----------
+    function updateHeaderOffset(){
+      const hdr = document.querySelector("header");
+      if (!hdr) return;
+      document.documentElement.style.setProperty("--header-offset", `${hdr.offsetHeight}px`);
+    }
+
+    // ---------- Time formatting ----------
+    function fmtLA(d){
+      const time = new Intl.DateTimeFormat([], {
+        timeZone: TZ_LA,
+        hour: "numeric",
+        minute: "2-digit"
+      }).format(d);
+
+      const tz = new Intl.DateTimeFormat([], {
+        timeZone: TZ_LA,
+        timeZoneName: "short"
+      }).formatToParts(d).find(p => p.type === "timeZoneName")?.value || "PT";
+
+      return `${time} ${tz}`;
+    }
+
+    function fmtUTC(d){
+      const hhmm = new Intl.DateTimeFormat([], {
+        timeZone: "UTC",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false
+      }).format(d);
+      return `${hhmm}Z`;
+    }
+
+    function updateClocks(){
+      const now = new Date();
+      setText("localTime", fmtLA(now));
+      setText("utcTime", fmtUTC(now));
+    }
+
+    // ---------- Sync timing (interval boundaries) ----------
+    function stampForInterval(){
+      const d = new Date();
+      d.setSeconds(0, 0);
+      d.setMinutes(d.getMinutes() - (d.getMinutes() % SYNC_INTERVAL_MIN));
+      return d.getTime();
+    }
+
+    function msUntilNextIntervalBoundary(){
+      const now = new Date();
+      const secMs = now.getSeconds() * 1000 + now.getMilliseconds();
+      const mins = now.getMinutes();
+
+      const mod = mins % SYNC_INTERVAL_MIN;
+      const minsToNext = (SYNC_INTERVAL_MIN - mod) % SYNC_INTERVAL_MIN;
+
+      // If on a boundary but past :00.000, jump to next boundary
+      const targetMins = (minsToNext === 0 && secMs > 0) ? SYNC_INTERVAL_MIN : minsToNext;
+
+      return (targetMins * 60 * 1000) - secMs;
+    }
+
+    function fmtCountdown(ms){
+      const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+      const m = String(Math.floor(totalSeconds / 60)).padStart(2, "0");
+      const s = String(totalSeconds % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    function updateNextSyncCountdown(){
+      const ms = msUntilNextIntervalBoundary() + SYNC_DELAY_MS;
+      const el = document.getElementById("nextSync");
+      if (!el) return;
+
+      el.textContent = fmtCountdown(ms);
+
+      // Styling thresholds:
+      // <= 30s => yellow, <= 10s => flashing red
+      el.classList.remove("warn", "danger");
+      const secondsLeft = Math.ceil(ms / 1000);
+
+      if (secondsLeft <= 10) el.classList.add("danger");
+      else if (secondsLeft <= 30) el.classList.add("warn");
+    }
+
+    // ---------- Image refresh ----------
+    function syncRefreshImages(){
+      const stamp = stampForInterval();
+
+      document.querySelectorAll("img.wxgif").forEach(img => {
+        if (!img.dataset.baseSrc) {
+          img.dataset.baseSrc = img.src.split("#")[0].split("?")[0];
+        }
+        img.src = `${img.dataset.baseSrc}?t=${stamp}`;
+      });
+
+      const now = new Date();
+      setText("lastUpdatedLocal", fmtLA(now));
+      setText("lastUpdatedUTC", fmtUTC(now));
+    }
+
+    function scheduleImageSync(){
+      syncRefreshImages();
+
+      const tick = () => {
+        setTimeout(() => {
+          syncRefreshImages();
+          tick();
+        }, msUntilNextIntervalBoundary() + SYNC_DELAY_MS);
+      };
+
+      tick();
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      updateHeaderOffset();
+      const hdr = document.querySelector("header");
+      if (hdr && "ResizeObserver" in window) {
+        new ResizeObserver(updateHeaderOffset).observe(hdr);
+      } else {
+        window.addEventListener("resize", updateHeaderOffset);
+      }
+
+      updateClocks();
+      setInterval(updateClocks, 1000);
+
+      updateNextSyncCountdown();
+      setInterval(updateNextSyncCountdown, 1000);
+
+      scheduleImageSync();
+    });
+  </script>
+
+  <meta property="og:title" content="Adam's Weather Links" data-id="th-modified">
+  <meta name="description" content="Adam's Weather Links" data-id="th-modified">
+  <meta property="og:description" content="Adam's Weather Links" data-id="th-modified">
+  <meta property="og:url" content="https://www.adamsweatherlinks.com/" data-id="th-modified">
+  <meta property="og:type" content="website" data-id="th-modified">
+</head>
+
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Adam's Weather Links</h1>
+      <div class="subtle" aria-label="Time and refresh status">
+        <div class="status-group">
+          <span class="line">Local: <strong id="localTime">--:--</strong></span>
+          <span class="line">UTC: <strong id="utcTime">--:--Z</strong></span>
+        </div>
+        <div class="status-group">
+          <span class="line">GIF sync: <strong>every 30m</strong></span>
+          <span class="line">Next sync: <strong id="nextSync">--:--</strong></span>
+        </div>
+        <div class="status-group">
+          <span class="line">Updated: <strong id="lastUpdatedLocal">--:--</strong> / <strong id="lastUpdatedUTC">--:--Z</strong></span>
+          <div class="status-action">
+            <button type="button" class="refresh-btn" onclick="syncRefreshImages()">Refresh GIFs Now</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <section class="grid-3" aria-label="Forecast and monitoring sections">
+
+      <!-- Card 1: Wx Data & Models -->
+      <div class="card">
+        <h2>Wx Data &amp; Models</h2>
+
+        <h3>Observations &amp; Forecasts</h3>
+        <ul class="links">
+          <li><a target="_blank" rel="noopener" href="https://www.cnrfc.noaa.gov/">CA/NV Fcst Ctr</a></li>
+          <li><a target="_blank" rel="noopener" href="https://www.weather.gov/wrh/WxTable?LAT=38.4122&LNG=-121.4318&DAYS=3&INT=1">NWS Forecast Tables</a></li>
+          <li><a target="_blank" rel="noopener" href="https://forecast.weather.gov/product_types.php?site=">NWS Products</a></li>
+          <li><a target="_blank" rel="noopener" href="https://www.wpc.ncep.noaa.gov/Prob_Precip/?zoom=STO#">POP Portal</a></li>
+          <li><a target="_blank" rel="noopener" href="https://www.weather.gov/wrh/hazards?obs=true&wfo=sto">SAC Valley Obs</a></li>
+          <li><a target="_blank" rel="noopener" href="https://www.cnrfc.noaa.gov/precipMaps.php?group=sac&hour=24&synoptic=0">SAC Valley Precip</a></li>
+          <li><a target="_blank" rel="noopener" href="http://www.cnrfc.noaa.gov/precipForecast.php?cwa=STO&day=1&img=5">SAC Valley QPF Fcst</a></li>
+          <li><a target="_blank" rel="noopener" href="https://weather.cod.edu/analysis/">SPC Soundings</a></li>
+          <li><a target="_blank" rel="noopener" href="https://www.spc.noaa.gov/">Storm Prediction Ctr</a></li>
+          <li><a target="_blank" rel="noopener" href="http://www.westernwx.com/weatherdb/">Western Wx</a></li>
+        </ul>
+
+        <h3>Radar &amp; Satellite</h3>
+        <ul class="links">
+          <li><a target="_blank" rel="noopener" href="https://weather.cod.edu/satrad/?parms=global-halfdiskwestnorth-02-24-0-100-1&checked=map&colorbar=undefined">DUPAGE GOES</a></li>
+          <li><a target="_blank" rel="noopener" href="http://tropic.ssec.wisc.edu/real-time/mtpw2/product.php?color_type=tpw_nrl_colors&prod=epac&timespan=24hrs&anim=html5">EPAC H20</a></li>
+          <li><a target="_blank" rel="noopener" href="https://mrms.nssl.noaa.gov/qvs/product_viewer/">MRMS Viewer</a></li>
+        </ul>
+
+        <h3>Numerical Models &amp; Guidance</h3>
+        <ul class="links">
+          <li><a target="_blank" rel="noopener" href="https://cansac.dri.edu/archive_main.php?model=wrf">CANSAC WRF</a></li>
+          <li><a target="_blank" rel="noopener" href="http://ggweather.com/loops/ncep_loops.htm">Golden Gate Wx</a></li>
+          <li><a target="_blank" rel="noopener" href="https://rapidrefresh.noaa.gov/hrrr/HRRR-RRFS-comp/Welcome.cgi">GSL Forecast System</a></li>
+          <li><a target="_blank" rel="noopener" href="https://meteocentre.com/numerical-weather-prediction/deterministic-comparison.php?map=na&lang=en&size=standard&run=12&stn=GZ500_COMP&&range=long&type=spaghetti&hh=000">Model Comparisons</a></li>
+          <li><a target="_blank" rel="noopener" href="http://mag.ncep.noaa.gov/model-guidance-model-area.php">NCEP Model</a></li>
+          <li><a target="_blank" rel="noopener" href="http://www.met.sjsu.edu/weather/wirc-prod-bora/maps/maps.html">SJSU Wx</a></li>
+          <li><a target="_blank" rel="noopener" href="https://www.tropicaltidbits.com/analysis/models/?model=gfs&region=wus&pkg=z500_vort&runtime=2019102812&fh=0">Tropical TidBits</a></li>
+        </ul>
+      </div>
+
+      <!-- Card 2: Ag & Rx Burn / Smoke -->
+      <div class="card">
+        <h2>Ag &amp; Rx Burn / Smoke</h2>
+
+        <h3>CARB &amp; Air Districts</h3>
+        <ul class="links">
+          <li><a target="_blank" rel="noopener" href="http://www.arb.ca.gov/aqmis2/met_dataselect.php">AQMIS Data</a></li>
+          <li><a target="_blank" rel="noopener" href="http://www.baaqmd.gov/permits/open-burn">BAAQMD Burn</a></li>
+          <li><a target="_blank" rel="noopener" href="https://ww2.arb.ca.gov/our-work/programs/agricultural-prescribed-burning">CARB Ag &amp; Rx Burning</a></li>
+          <li><a target="_blank" rel="noopener" href="https://ssl.arb.ca.gov/pfirs/index.php">PFIRS</a></li>
+          <li><a target="_blank" rel="noopener" href="http://www.aqmd.gov/home/air-quality/air-quality-forecasts">SCAPCD Forecasts</a></li>
+          <li><a target="_blank" rel="noopener" href="https://www.sdapcd.org/content/sdapcd/air-quality/ag-burn-decision.html">SDAPCD Ag Burn</a></li>
+          <li><a target="_blank" rel="noopener" href="https://www.valleyair.org/aqinfo/forecast.htm">SJV AQI</a></li>
+          <li><a target="_blank" rel="noopener" href="http://www.valleyair.org/aqinfo/burn_status_all.htm">SJV Burn Status</a></li>
+        </ul>
+
+        <h3>Fire Weather &amp; Outlooks</h3>
+        <ul class="links">
+          <li><a target="_blank" rel="noopener" href="https://fsapps.nwcg.gov/psp/npsg/forecast/home/#/outlooks?state=map&gaccId=4">7-Day Fire Potential</a></li>
+          <li><a target="_blank" rel="noopener" href="https://www.weather.gov/sto/burnscarforecastinformation">Burn Scar Forecast Info</a></li>
+          <li><a target="_blank" rel="noopener" href="https://www.weather.gov/wrh/CAFW">CA Fire Wx</a></li>
+          <li><a target="_blank" rel="noopener" href="https://www.fire.ca.gov/">CAL FIRE</a></li>
+          <li><a target="_blank" rel="noopener" href="https://www.weather.gov/wrh/fire?wfo=sto">Fire Wx Obs (STO)</a></li>
+          <li><a target="_blank" rel="noopener" href="https://gacc.nifc.gov/oncc/predictive/weather/index.html">NorthOps Fire WX</a></li>
+          <li><a target="_blank" rel="noopener" href="https://forecast.weather.gov/product.php?site=NWS&product=FWF&issuedby=STO">NWS Fire Wx Planning (FWF)</a></li>
+          <li><a target="_blank" rel="noopener" href="https://forecast.weather.gov/product_sites.php?site=CRH&product=FWL">NWS Land Mgmt Fcst</a></li>
+          <li><a target="_blank" rel="noopener" href="https://gacc.nifc.gov/oscc/predictive/weather/index.htm">SouthOps Fire WX</a></li>
+        </ul>
+
+        <h3>Smoke Dispersion &amp; Fire Dashboards</h3>
+        <ul class="links">
+          <li><a target="_blank" rel="noopener" href="https://fire.airnow.gov/?lat=38.4295429&lng=-121.37297190000001&zoom=10">AirNow Fire</a></li>
+          <li><a target="_blank" rel="noopener" href="https://ops.alertcalifornia.org/">ALERTCalifornia</a></li>
+          <li><a target="_blank" rel="noopener" href="https://portal.airfire.org/">Blue Sky</a></li>
+          <li><a target="_blank" rel="noopener" href="https://www.weather.gov/eka/AreaSmokeForecast">Blue Sky Loop</a></li>
+          <li><a target="_blank" rel="noopener" href="https://sites.gsl.noaa.gov/desi/">DESI</a></li>
+          <li><a target="_blank" rel="noopener" href="https://feast.dri.edu//">FEAST</a></li>
+          <li><a target="_blank" rel="noopener" href="https://firms.modaps.eosdis.nasa.gov/usfs/map/#d:24hrs;@-100.0,40.0,4.0z">FIRMS</a></li>
+          <li><a target="_blank" rel="noopener" href="https://inciweb.nwcg.gov/">InciWeb Fire</a></li>
+          <li><a target="_blank" rel="noopener" href="https://met.wildlandfiresmoke.net/wrf-dashboard/">IWFAQRP Dashboard</a></li>
+          <li><a target="_blank" rel="noopener" href="https://www2.purpleair.com/">PurpleAir</a></li>
+          <li><a target="_blank" rel="noopener" href="https://pyrecast.org/">PYRECAST</a></li>
+          <li><a target="_blank" rel="noopener" href="https://app.watchduty.org/">Watch Duty</a></li>
+        </ul>
+      </div>
+
+      <!-- Card 3: Climate & Drought -->
+      <div class="card">
+        <h2>Climate &amp; Drought</h2>
+
+        <h3>Drought Monitors &amp; Outlooks</h3>
+        <ul class="links">
+          <li><a target="_blank" rel="noopener" href="http://www.cpc.ncep.noaa.gov/products/predictions/610day">CPC 6 to 10 Day Fcst</a></li>
+          <li><a target="_blank" rel="noopener" href="https://www.cpc.ncep.noaa.gov/">CPC Outlooks Home</a></li>
+          <li><a target="_blank" rel="noopener" href="https://www.cpc.ncep.noaa.gov/products/expert_assessment/sdo_summary.php">CPC Seasonal Drought Outlook</a></li>
+          <li><a target="_blank" rel="noopener" href="https://www.cpc.ncep.noaa.gov/products/Drought/">CPC U.S. Drought Info</a></li>
+          <li><a target="_blank" rel="noopener" href="https://www.drought.gov/states/california">Drought.gov – California</a></li>
+          <li><a target="_blank" rel="noopener" href="https://www.drought.gov/watersheds/california">Drought.gov – CA Watersheds</a></li>
+          <li><a target="_blank" rel="noopener" href="https://droughtmonitor.unl.edu/CurrentMap/StateDroughtMonitor.aspx?CA">U.S. Drought Monitor – CA</a></li>
+        </ul>
+
+        <h3>Hydrology &amp; Climate Data</h3>
+        <ul class="links">
+          <li><a target="_blank" rel="noopener" href="https://cdec.water.ca.gov/index.html">CA Data Exchange Center (CDEC)</a></li>
+          <li><a target="_blank" rel="noopener" href="https://www.drought.gov/data-maps-tools/california-data-exchange-center">CDEC (via Drought.gov)</a></li>
+        </ul>
+      </div>
+
+    </section>
+
+    <div class="divider"></div>
+
+    <section class="gallery" aria-label="Animated weather and satellite loops">
+      <figure>
+        <a target="_blank" rel="noopener" href="https://cdn.star.nesdis.noaa.gov/GOES18/ABI/SECTOR/psw/GEOCOLOR/GOES18-PSW-GEOCOLOR-600x600.gif">
+          <img class="wxgif" alt="GOES-18 Pacific Southwest GeoColor" src="https://cdn.star.nesdis.noaa.gov/GOES18/ABI/SECTOR/psw/GEOCOLOR/GOES18-PSW-GEOCOLOR-600x600.gif">
+        </a>
+        <figcaption>
+          <div class="title">GOES-West PSW GeoColor</div>
+          <a target="_blank" rel="noopener" href="https://www.star.nesdis.noaa.gov/goes/sector_band.php?sat=G18&sector=psw&band=GEOCOLOR&length=48&dim=1">Additional GOES-West Loops</a>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <a target="_blank" rel="noopener" href="https://cdn.star.nesdis.noaa.gov/GOES18/ABI/SECTOR/psw/DayNightCloudMicroCombo/GOES18-PSW-DayNightCloudMicroCombo-600x600.gif">
+          <img class="wxgif" alt="GOES-18 Pacific Southwest Day/Night Cloud Microphysics" src="https://cdn.star.nesdis.noaa.gov/GOES18/ABI/SECTOR/psw/DayNightCloudMicroCombo/GOES18-PSW-DayNightCloudMicroCombo-600x600.gif">
+        </a>
+        <figcaption>
+          <div class="title">GOES-West PSW Day/Night Microphysics</div>
+          <a target="_blank" rel="noopener" href="https://www.star.nesdis.noaa.gov/goes/sector_band.php?sat=G18&sector=psw&band=DayNightCloudMicroCombo&length=24">Additional GOES-West Loops</a>
+          <div class="note">Helpful for nocturnal fog/low clouds and boundary-layer moisture.</div>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <a target="_blank" rel="noopener" href="https://cdn.star.nesdis.noaa.gov/GOES18/ABI/CONUS/GEOCOLOR/GOES18-CONUS-GEOCOLOR-625x375.gif">
+          <img class="wxgif" alt="GOES-18 CONUS GeoColor" src="https://cdn.star.nesdis.noaa.gov/GOES18/ABI/CONUS/GEOCOLOR/GOES18-CONUS-GEOCOLOR-625x375.gif">
+        </a>
+        <figcaption>
+          <div class="title">GOES-West CONUS GeoColor</div>
+          <a target="_blank" rel="noopener" href="https://www.star.nesdis.noaa.gov/goes/conus_band.php?sat=G18&band=GEOCOLOR&length=24">Additional GOES-West Loops</a>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <a target="_blank" rel="noopener" href="https://cdn.star.nesdis.noaa.gov/GOES18/ABI/CONUS/08/GOES18-CONUS-08-625x375.gif">
+          <img class="wxgif" alt="GOES-18 CONUS Upper-Level Water Vapor" src="https://cdn.star.nesdis.noaa.gov/GOES18/ABI/CONUS/08/GOES18-CONUS-08-625x375.gif">
+        </a>
+        <figcaption>
+          <div class="title">GOES-West CONUS Water Vapor</div>
+          <a target="_blank" rel="noopener" href="https://www.star.nesdis.noaa.gov/goes/conus_band.php?sat=G18&band=09&length=24&dim=1">Additional GOES-West Loops</a>
+          <div class="note">See also <a target="_blank" rel="noopener" href="https://www.star.nesdis.noaa.gov/goes/sector.php?sat=G18&sector=psw">GOES-18 PSW Fire Temperature &amp; Dust RGB</a> on NESDIS STAR.</div>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <a target="_blank" rel="noopener" href="https://www.cpc.ncep.noaa.gov/products/predictions/610day/610temp.new.gif">
+          <img class="wxgif" alt="CPC 6-10 Day Temperature Outlook" src="https://www.cpc.ncep.noaa.gov/products/predictions/610day/610temp.new.gif">
+        </a>
+        <figcaption>
+          <div class="title">CPC 6–10 Day Temperature Outlook</div>
+          <a target="_blank" rel="noopener" href="https://www.cpc.ncep.noaa.gov/">Additional CPC Charts</a>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <a target="_blank" rel="noopener" href="https://www.cpc.ncep.noaa.gov/products/predictions/610day/610prcp.new.gif">
+          <img class="wxgif" alt="CPC 6-10 Day Precipitation Outlook" src="https://www.cpc.ncep.noaa.gov/products/predictions/610day/610prcp.new.gif">
+        </a>
+        <figcaption>
+          <div class="title">CPC 6–10 Day Precipitation Outlook</div>
+          <a target="_blank" rel="noopener" href="https://www.cpc.ncep.noaa.gov/">Additional CPC Charts</a>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <a target="_blank" rel="noopener" href="https://radar.weather.gov/ridge/standard/PACSOUTHWEST_loop.gif">
+          <img class="wxgif" alt="Pacific Southwest Radar Loop" src="https://radar.weather.gov/ridge/standard/PACSOUTHWEST_loop.gif">
+        </a>
+        <figcaption>
+          <div class="title">SW Radar Loop</div>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <a target="_blank" rel="noopener" href="https://www.cnrfc.noaa.gov/images/dailyBriefing/dailyBriefing.png">
+          <img class="wxgif" alt="CNRFC Daily Briefing Graphic" src="https://www.cnrfc.noaa.gov/images/dailyBriefing/dailyBriefing.png">
+        </a>
+        <figcaption>
+          <div class="title">CNRFC Daily Briefing</div>
+          <a target="_blank" rel="noopener" href="https://www.cnrfc.noaa.gov/">California-Nevada River Forecast Center</a>
+          <div class="note">Usually updates daily by 10:00 AM PT.</div>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <a class="crop-frame" target="_blank" rel="noopener" href="https://cw3e.ucsd.edu/images/ssmi/download/images/NEPac/NEPacAnim.gif">
+          <img class="wxgif" alt="Northeast Pacific Total Precipitable Water Loop" src="https://cw3e.ucsd.edu/images/ssmi/download/images/NEPac/NEPacAnim.gif">
+        </a>
+        <figcaption>
+          <div class="title">EPAC Total PW Loop</div>
+          <div class="note">Total precipitable water context alongside <a target="_blank" rel="noopener" href="https://tropic.ssec.wisc.edu/real-time/mimic-tpw/prodDesc/">CIMSS (MIMIC-TPW)</a>.</div>
+        </figcaption>
+      </figure>
+    </section>
+
+    <footer></footer>
+  </div>
+</body>
+</html>
